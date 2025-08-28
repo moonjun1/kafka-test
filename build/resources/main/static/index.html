@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>실시간 투표 시스템</title>
+    
+    <!-- PWA 메타 태그 -->
+    <meta name="description" content="Kafka 기반 실시간 투표 및 채팅 시스템">
+    <meta name="theme-color" content="#2980b9">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="투표앱">
+    <meta name="msapplication-TileColor" content="#3498db">
+    
+    <!-- PWA 매니페스트 -->
+    <link rel="manifest" href="/manifest.json">
+    
+    <!-- 아이콘들 -->
+    <link rel="apple-touch-icon" sizes="192x192" href="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTkyIiBoZWlnaHQ9IjE5MiIgdmlld0JveD0iMCAwIDE5MiAxOTIiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxyZWN0IHdpZHRoPSIxOTIiIGhlaWdodD0iMTkyIiByeD0iMjAiIGZpbGw9IiMzNDk4ZGIiLz4KPHN2ZyB3aWR0aD0iMTIwIiBoZWlnaHQ9IjEyMCIgeD0iMzYiIHk9IjM2IiB2aWV3Qm94PSIwIDAgMjQgMjQiIGZpbGw9IndoaXRlIj4KICA8cGF0aCBkPSJtMTkgMTgtMi00SDdsMi00IDEwIDRaIi8+CiAgPGNpcmNsZSBjeD0iOSIgY3k9IjkiIHI9IjIiLz4KICA8cGF0aCBkPSJtMjEgMTUtNC00LTQgNC00LTQtNCA0LTQtNGg0WiIvPgo8L3N2Zz4KPC9zdmc+">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzIiIGhlaWdodD0iMzIiIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzM0OThkYiI+PHBhdGggZD0ibTE5IDE4LTItNEg3bDItNCA1IDJabTAtMTAtNC00LTQgNC00LTQtNCA0LTQtNGg0WiIvPjxjaXJjbGUgY3g9IjkiIGN5PSI5IiByPSIyIi8+PC9zdmc+">
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@7/bundles/stomp.umd.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🗳️ 실시간 투표 시스템</h1>
+            <nav>
+                <button onclick="showPollList()" class="nav-btn active" id="list-btn">투표 목록</button>
+                <button onclick="showCreatePoll()" class="nav-btn" id="create-btn">투표 생성</button>
+                <button onclick="showAnalyticsDashboard()" class="nav-btn" id="analytics-btn">📊 분석</button>
+                <button onclick="showAdminDashboard()" class="nav-btn" id="admin-btn">관리자</button>
+            </nav>
+            <div class="user-info" id="user-info">
+                <button onclick="showNotifications()" class="notification-btn" id="notification-btn">
+                    🔔
+                    <span class="notification-badge hidden" id="notification-badge">0</span>
+                </button>
+                <button onclick="showUserSettings()" class="user-avatar-btn" id="user-avatar-btn">
+                    <span id="user-avatar">👤</span>
+                    <span id="user-nickname">게스트</span>
+                </button>
+            </div>
+        </header>
+
+        <main>
+            <!-- 투표 목록 화면 -->
+            <div id="poll-list-section" class="section">
+                <div class="polls-grid" id="polls-container">
+                    <!-- 투표 항목들이 동적으로 추가됩니다 -->
+                </div>
+            </div>
+
+            <!-- 투표 상세 화면 -->
+            <div id="poll-detail-section" class="section hidden">
+                <button onclick="showPollList()" class="back-btn">← 목록으로</button>
+                <div id="poll-detail-container">
+                    <!-- 투표 상세 내용이 동적으로 추가됩니다 -->
+                </div>
+            </div>
+
+            <!-- 투표 생성 화면 -->
+            <div id="create-poll-section" class="section hidden">
+                <h2>새 투표 만들기</h2>
+                <form id="create-poll-form">
+                    <div class="form-group">
+                        <label for="poll-title">투표 제목</label>
+                        <input type="text" id="poll-title" required>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="poll-description">투표 설명</label>
+                        <textarea id="poll-description" rows="3"></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="poll-ends-at">종료 시간 (선택사항)</label>
+                        <input type="datetime-local" id="poll-ends-at">
+                        <small style="color: #7f8c8d; margin-top: 5px; display: block;">
+                            종료 시간을 설정하지 않으면 수동으로 마감할 때까지 계속됩니다.
+                        </small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="poll-image">이미지 첨부 (선택사항)</label>
+                        <div class="image-upload-container">
+                            <input type="file" id="poll-image" accept="image/*" style="display: none;">
+                            <button type="button" onclick="triggerImageUpload()" class="image-upload-btn">
+                                📷 이미지 선택
+                            </button>
+                            <div id="image-preview" class="image-preview hidden">
+                                <img id="preview-img" src="" alt="미리보기">
+                                <button type="button" onclick="removeImage()" class="remove-image-btn">✕</button>
+                            </div>
+                            <div id="upload-progress" class="upload-progress hidden">
+                                <div class="progress-bar">
+                                    <div class="progress-fill"></div>
+                                </div>
+                                <span class="progress-text">업로드 중...</span>
+                            </div>
+                        </div>
+                        <small style="color: #7f8c8d; margin-top: 5px; display: block;">
+                            JPG, PNG, GIF, WebP 형식, 최대 5MB
+                        </small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="poll-type">투표 유형</label>
+                        <select id="poll-type" onchange="handlePollTypeChange()">
+                            <option value="SINGLE_CHOICE">단일 선택</option>
+                            <option value="MULTIPLE_CHOICE">다중 선택</option>
+                            <option value="WEIGHTED_RATING">가중치 평가 (1-5점)</option>
+                        </select>
+                    </div>
+                    
+                    <div id="multiple-choice-options" class="form-group hidden">
+                        <label>선택 개수 제한</label>
+                        <div class="selection-limits">
+                            <div>
+                                <label for="min-selections">최소 선택</label>
+                                <input type="number" id="min-selections" min="1" value="1">
+                            </div>
+                            <div>
+                                <label for="max-selections">최대 선택</label>
+                                <input type="number" id="max-selections" min="1" value="3">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>고급 설정</label>
+                        <div class="advanced-settings">
+                            <div class="setting-item">
+                                <input type="checkbox" id="is-anonymous">
+                                <label for="is-anonymous">익명 투표</label>
+                                <small>투표자 정보를 표시하지 않습니다</small>
+                            </div>
+                            <div class="setting-item">
+                                <input type="checkbox" id="results-visible" checked>
+                                <label for="results-visible">결과 공개</label>
+                                <small>모든 사용자에게 결과를 공개합니다</small>
+                            </div>
+                            <div class="setting-item">
+                                <input type="checkbox" id="show-results-after-vote" checked>
+                                <label for="show-results-after-vote">투표 후 결과 보기</label>
+                                <small>투표 참여자만 결과를 볼 수 있습니다</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label>투표 선택지</label>
+                        <div id="options-container">
+                            <input type="text" class="option-input" placeholder="선택지 1" required>
+                            <input type="text" class="option-input" placeholder="선택지 2" required>
+                        </div>
+                        <button type="button" onclick="addOption()" class="add-option-btn">+ 선택지 추가</button>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" class="submit-btn">투표 생성</button>
+                        <button type="button" onclick="showPollList()" class="cancel-btn">취소</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- 분석 대시보드 -->
+            <div id="analytics-dashboard-section" class="section hidden">
+                <h2>📊 투표 분석 대시보드</h2>
+                
+                <!-- 투표 선택 -->
+                <div class="analytics-controls">
+                    <div class="form-group">
+                        <label for="analytics-poll-select">분석할 투표 선택</label>
+                        <select id="analytics-poll-select" onchange="loadPollAnalytics()">
+                            <option value="">투표를 선택하세요</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div id="analytics-content" class="hidden">
+                    <!-- 기본 통계 -->
+                    <div class="analytics-section">
+                        <h3>📈 참여 통계</h3>
+                        <div class="analytics-stats">
+                            <div class="stat-card">
+                                <div class="stat-value" id="unique-participants">0</div>
+                                <div class="stat-label">총 참여자</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-value" id="total-votes-analytics">0</div>
+                                <div class="stat-label">총 투표 수</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-value" id="avg-votes-per-user">0</div>
+                                <div class="stat-label">사용자당 평균</div>
+                            </div>
+                            <div class="stat-card">
+                                <div class="stat-value" id="votes-per-minute">0</div>
+                                <div class="stat-label">분당 투표 수</div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 시간대별 분석 -->
+                    <div class="analytics-section">
+                        <h3>⏰ 시간대별 참여 패턴</h3>
+                        <div class="chart-container">
+                            <canvas id="hourly-chart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <!-- 트렌드 분석 -->
+                    <div class="analytics-section">
+                        <h3>📈 투표 트렌드</h3>
+                        <div class="chart-container">
+                            <canvas id="trend-chart"></canvas>
+                        </div>
+                    </div>
+                    
+                    <!-- 사용자 행동 분석 -->
+                    <div class="analytics-section">
+                        <h3>👥 사용자 행동 분석</h3>
+                        <div class="behavior-analysis">
+                            <div class="participation-distribution">
+                                <h4>참여 분포</h4>
+                                <div class="chart-container">
+                                    <canvas id="participation-chart"></canvas>
+                                </div>
+                            </div>
+                            <div class="top-participants">
+                                <h4>상위 참여자</h4>
+                                <div id="participants-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 가중치 분석 (가중치 투표인 경우) -->
+                    <div id="weighted-analysis" class="analytics-section hidden">
+                        <h3>⭐ 평점 분석</h3>
+                        <div class="chart-container">
+                            <canvas id="rating-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 관리자 대시보드 -->
+            <div id="admin-dashboard-section" class="section hidden">
+                <h2>📊 관리자 대시보드</h2>
+                
+                <!-- 전체 통계 -->
+                <div class="stats-overview">
+                    <div class="stat-card">
+                        <div class="stat-value" id="total-polls">0</div>
+                        <div class="stat-label">총 투표 수</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="total-votes">0</div>
+                        <div class="stat-label">총 참여 수</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="total-users">0</div>
+                        <div class="stat-label">활성 사용자</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value" id="total-chats">0</div>
+                        <div class="stat-label">채팅 메시지</div>
+                    </div>
+                </div>
+
+                <!-- 투표 관리 테이블 -->
+                <div class="admin-table-section">
+                    <h3>투표 관리</h3>
+                    <div class="table-container">
+                        <table class="admin-table" id="polls-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>제목</th>
+                                    <th>생성일</th>
+                                    <th>참여 수</th>
+                                    <th>활성 사용자</th>
+                                    <th>채팅 수</th>
+                                    <th>상태</th>
+                                    <th>액션</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- 테이블 내용이 동적으로 추가됩니다 -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 시스템 상태 -->
+                <div class="system-status">
+                    <h3>시스템 상태</h3>
+                    <div id="system-health">
+                        <!-- 시스템 상태가 동적으로 추가됩니다 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 알림 화면 -->
+            <div id="notification-section" class="section hidden">
+                <div class="notification-header">
+                    <h2>🔔 알림</h2>
+                    <div class="notification-actions">
+                        <button onclick="markAllNotificationsAsRead()" class="mark-all-read-btn">모두 읽음</button>
+                        <button onclick="hideNotifications()" class="close-btn">×</button>
+                    </div>
+                </div>
+                
+                <div class="notification-container" id="notification-container">
+                    <!-- 알림 항목들이 동적으로 추가됩니다 -->
+                </div>
+            </div>
+
+            <!-- 사용자 설정 화면 -->
+            <div id="user-settings-section" class="section hidden">
+                <h2>👤 사용자 설정</h2>
+                
+                <div class="settings-container">
+                    <!-- 닉네임 설정 -->
+                    <div class="setting-section">
+                        <h3>닉네임 설정</h3>
+                        <div class="form-group">
+                            <label for="nickname-input">닉네임</label>
+                            <div class="nickname-input-group">
+                                <input type="text" id="nickname-input" placeholder="닉네임을 입력하세요" maxlength="20">
+                                <button onclick="updateNickname()" class="update-btn">변경</button>
+                            </div>
+                            <div id="nickname-feedback" class="feedback-message"></div>
+                        </div>
+                    </div>
+
+                    <!-- 아바타 설정 -->
+                    <div class="setting-section">
+                        <h3>아바타 선택</h3>
+                        <div class="avatar-grid" id="avatar-grid">
+                            <!-- 아바타 이모지들이 동적으로 추가됩니다 -->
+                        </div>
+                    </div>
+
+                    <!-- 사용자 정보 -->
+                    <div class="setting-section">
+                        <h3>내 정보</h3>
+                        <div class="user-stats">
+                            <div class="stat-item">
+                                <span class="stat-label">가입일:</span>
+                                <span class="stat-value" id="user-created-at">-</span>
+                            </div>
+                            <div class="stat-item">
+                                <span class="stat-label">마지막 활동:</span>
+                                <span class="stat-value" id="user-last-active">-</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="settings-actions">
+                        <button onclick="showPollList()" class="back-btn">← 돌아가기</button>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="/js/app.js"></script>
+</body>
+</html>
