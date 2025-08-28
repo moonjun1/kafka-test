@@ -1,6 +1,12 @@
 # Kafka 실시간 투표 시스템
 
 Spring Boot와 Apache Kafka를 활용한 실시간 투표 및 채팅 시스템
+<img width="1115" height="871" alt="스크린샷 2025-08-28 223706 - 복사본" src="https://github.com/user-attachments/assets/7c1e9a79-ea8d-423e-a6cb-5339191f10d2" />
+<img width="1068" height="873" alt="스크린샷 2025-08-28 223647 - 복사본" src="https://github.com/user-attachments/assets/f693def1-cd0f-49fe-864c-b593d842d7c7" />
+<img width="1198" height="881" alt="스크린샷 2025-08-28 223600 - 복사본" src="https://github.com/user-attachments/assets/da8847f0-f355-4a84-98a9-668322ff864f" />
+<img width="1228" height="779" alt="스크린샷 2025-08-28 223550" src="https://github.com/user-attachments/assets/f43549e6-f8d7-42e8-8baf-55dfd1f0a651" />
+<img width="1201" height="888" alt="스크린샷 2025-08-28 223543" src="https://github.com/user-attachments/assets/c58b8243-e410-4444-8971-7b28031b1563" />
+<img width="1308" height="787" alt="스크린샷 2025-08-28 223538" src="https://github.com/user-attachments/assets/dce5718b-84bf-45f2-bda6-d146fe0952af" />
 
 ## 🚀 실행 방법
 
